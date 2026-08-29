@@ -1,13 +1,17 @@
 const ELEVENLABS_BASE_URL = "https://api.elevenlabs.io/v1";
 const MAX_RETRIES = 3;
 const RETRY_BASE_MS = 1000;
+const REQUEST_TIMEOUT_MS = 20_000;
 const RETRYABLE_STATUS_CODES = new Set([429, 500, 502, 503, 504]);
 
 async function fetchWithRetry(url: string, init: RequestInit): Promise<Response> {
   let lastError: Error | null = null;
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     try {
-      const response = await fetch(url, init);
+      const response = await fetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
       if (response.ok || !RETRYABLE_STATUS_CODES.has(response.status) || attempt === MAX_RETRIES) {
         return response;
       }

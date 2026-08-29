@@ -33,11 +33,15 @@ export async function GET(request: NextRequest) {
     const batchId = searchParams.get("batchId");
     const from = searchParams.get("from");
     const to = searchParams.get("to");
+    const order = searchParams.get("order") || "desc";
     const page = parsePositiveInt(searchParams.get("page"));
     const paginationRequested =
       searchParams.has("page") || searchParams.has("pageSize");
 
     const where: Record<string, unknown> = {};
+    if (order !== "asc" && order !== "desc") {
+      return NextResponse.json({ error: "Invalid order; expected asc or desc" }, { status: 400 });
+    }
     if (status) {
       if (!isCallStatus(status)) {
         return NextResponse.json({ error: "Invalid status filter" }, { status: 400 });
@@ -75,7 +79,7 @@ export async function GET(request: NextRequest) {
       db.scheduledCall.count({ where }),
       db.scheduledCall.findMany({
         where,
-        orderBy: { scheduledAt: "desc" },
+        orderBy: { scheduledAt: order },
         skip,
         take: paginationRequested ? pageSize : Math.min(pageSize, MAX_PAGE_SIZE),
         include: {

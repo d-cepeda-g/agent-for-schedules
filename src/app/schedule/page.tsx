@@ -31,6 +31,7 @@ import {
 import { Calendar } from "@/components/ui/calendar";
 import { Badge } from "@/components/ui/badge";
 import { CalendarPlus, Clock, Phone, Plus, Trash2 } from "lucide-react";
+import { fetchAllPages } from "@/lib/client-pagination";
 
 type Customer = {
   id: string;
@@ -149,7 +150,7 @@ function SchedulePageContent() {
   }, [customers, searchParams]);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     const currentDate = selectedDate;
     if (!currentDate) return;
 
@@ -163,22 +164,24 @@ function SchedulePageContent() {
       const params = new URLSearchParams({
         from: from.toISOString(),
         to: to.toISOString(),
+        order: "asc",
       });
 
       try {
-        const response = await fetch(`/api/calls?${params}`);
-        if (!response.ok) return;
-        const data = (await response.json()) as ScheduledCall[];
-        if (active) setDaysCalls(data);
-      } catch {
-        // Ignore transient fetch errors and keep current UI state.
+        const data = await fetchAllPages<ScheduledCall>(
+          "/api/calls",
+          params,
+          controller.signal
+        );
+        setDaysCalls(data);
+      } catch (loadError) {
+        if (loadError instanceof DOMException && loadError.name === "AbortError") return;
+        setDaysCalls([]);
       }
     }
 
     void loadCallsForDay();
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, [selectedDate, refreshKey]);
 
   function refreshDayCalls() {

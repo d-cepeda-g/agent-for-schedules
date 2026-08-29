@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { fetchAllPages } from "@/lib/client-pagination";
 
 type ScheduledCall = {
   id: string;
@@ -48,7 +49,7 @@ export default function CalendarViewPage() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     const { from, to } = monthRange(month);
 
     async function loadMonthCalls() {
@@ -57,37 +58,27 @@ export default function CalendarViewPage() {
       const params = new URLSearchParams({
         from: from.toISOString(),
         to: to.toISOString(),
+        order: "asc",
       });
 
       try {
-        const res = await fetch(`/api/calls?${params.toString()}`);
-        if (!res.ok) {
-          if (active) {
-            setCalls([]);
-            setError("Failed to load calls for this month.");
-            setLoading(false);
-          }
-          return;
-        }
-
-        const payload = (await res.json()) as ScheduledCall[];
-        if (active) {
-          setCalls(payload);
-          setLoading(false);
-        }
-      } catch {
-        if (active) {
-          setCalls([]);
-          setError("Network error loading calls.");
-          setLoading(false);
-        }
+        const payload = await fetchAllPages<ScheduledCall>(
+          "/api/calls",
+          params,
+          controller.signal
+        );
+        setCalls(payload);
+      } catch (loadError) {
+        if (loadError instanceof DOMException && loadError.name === "AbortError") return;
+        setCalls([]);
+        setError("Failed to load calls for this month.");
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
 
     void loadMonthCalls();
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, [month, refreshKey]);
 
   useEffect(() => {
@@ -102,6 +93,7 @@ export default function CalendarViewPage() {
           status: "pending",
           pageSize: "8",
           page: "1",
+          order: "asc",
         });
         const res = await fetch(`/api/calls?${params.toString()}`);
         if (!res.ok) {
@@ -117,11 +109,7 @@ export default function CalendarViewPage() {
 
         // Support both paginated and array responses
         const items = (Array.isArray(payload) ? payload : payload.items || []) as ScheduledCall[];
-        const upcoming = items
-          .sort(
-            (a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime()
-          )
-          .slice(0, 8);
+        const upcoming = items.slice(0, 8);
 
         setUpcomingEvents(upcoming);
         setUpcomingLoading(false);

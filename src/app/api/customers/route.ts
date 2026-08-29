@@ -38,22 +38,27 @@ function toPublicErrorMessage(error: unknown): string {
   if (error instanceof Prisma.PrismaClientValidationError) {
     return "Invalid database query configuration. Check Prisma schema and environment variables.";
   }
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-  return "Unexpected server error";
+  return "Customer operation failed";
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
-  const query = searchParams.get("q") || "";
+  const query = (searchParams.get("q") || "").trim();
+  const requestedLimit = Number.parseInt(searchParams.get("limit") || "", 10);
+  const limit = Number.isFinite(requestedLimit)
+    ? Math.min(Math.max(requestedLimit, 1), 500)
+    : 500;
 
   const where = query
     ? {
         OR: [
-          { name: { contains: query } },
-          { phone: { contains: query } },
-          { email: { contains: query } },
+          { name: { contains: query, mode: "insensitive" as const } },
+          { phone: { contains: query, mode: "insensitive" as const } },
+          { email: { contains: query, mode: "insensitive" as const } },
         ],
       }
     : undefined;
@@ -62,6 +67,7 @@ export async function GET(request: NextRequest) {
     const customers = await db.customer.findMany({
       where,
       orderBy: { createdAt: "desc" },
+      take: limit,
       include: { _count: { select: { calls: true } } },
     });
 
@@ -72,6 +78,7 @@ export async function GET(request: NextRequest) {
       const legacyCustomers = await db.customer.findMany({
         where,
         orderBy: { createdAt: "desc" },
+        take: limit,
         select: {
           id: true,
           name: true,
@@ -134,6 +141,12 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(customer, { status: 201 });
   } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      return NextResponse.json(
+        { error: "A customer with this phone number already exists" },
+        { status: 409 }
+      );
+    }
     if (isMissingPreferredLanguageColumnError(error)) {
       // Backward-compat fallback for environments that missed the preferredLanguage migration.
       const legacyCustomer = await db.customer.create({

@@ -167,6 +167,12 @@ export async function syncCallArtifactsFromConversation({
       },
     });
 
+    const completedItems = await tx.callActionItem.findMany({
+      where: { scheduledCallId, completed: true },
+      select: { key: true },
+    });
+    const completedKeys = new Set(completedItems.map((item) => item.key));
+
     await tx.callActionItem.deleteMany({ where: { scheduledCallId } });
     if (actionItems.length > 0) {
       await tx.callActionItem.createMany({
@@ -177,6 +183,7 @@ export async function syncCallArtifactsFromConversation({
           key: item.key,
           title: item.title,
           detail: item.detail,
+          completed: completedKeys.has(item.key),
         })),
       });
     }

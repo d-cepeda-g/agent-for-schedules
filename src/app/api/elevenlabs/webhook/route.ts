@@ -145,6 +145,7 @@ export async function POST(request: NextRequest) {
     return await handleInboundWebhook(conversationId, callerPhone);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
+    console.error("[elevenlabs-webhook] Synchronization failed", error);
 
     if (call) {
       await createCallLogSafe({
@@ -156,6 +157,6 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: "Webhook synchronization failed" }, { status: 500 });
   }
 }

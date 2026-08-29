@@ -13,7 +13,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
   const { id } = await params;
   const customer = await db.customer.findUnique({
     where: { id },
-    include: { calls: { orderBy: { scheduledAt: "desc" } } },
+    include: { calls: { orderBy: { scheduledAt: "desc" }, take: 100 } },
   });
 
   if (!customer) {

@@ -7,6 +7,12 @@ function unauthorizedResponse() {
   });
 }
 
+function configurationErrorResponse() {
+  return new NextResponse("Basic authentication is enabled but not configured", {
+    status: 503,
+  });
+}
+
 function timingSafeCompare(a: string, b: string): boolean {
   const encoder = new TextEncoder();
   const bufA = encoder.encode(a);
@@ -52,27 +58,29 @@ function shouldSkip(pathname: string): boolean {
   if (pathname.startsWith("/api/elevenlabs/webhook")) return true;
   if (pathname.startsWith("/api/tools/")) return true;
   if (pathname.startsWith("/api/health")) return true;
+  if (pathname.startsWith("/api/calls/dispatch-due")) return true;
   if (pathname.includes(".") && !pathname.startsWith("/api/")) return true;
   return false;
 }
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   if (shouldSkip(request.nextUrl.pathname)) {
     return NextResponse.next();
   }
 
   const explicitlyEnabled = process.env.ENABLE_BASIC_AUTH === "true";
+  const explicitlyDisabled = process.env.ENABLE_BASIC_AUTH === "false";
   const expectedUser = process.env.BASIC_AUTH_USERNAME;
   const expectedPass = process.env.BASIC_AUTH_PASSWORD;
-  const hasCredentials = Boolean(expectedUser && expectedPass);
 
   const enabled =
-    (process.env.NODE_ENV === "production" && hasCredentials) || explicitlyEnabled;
+    explicitlyEnabled ||
+    (process.env.NODE_ENV === "production" && !explicitlyDisabled);
 
   if (!enabled) return NextResponse.next();
-  if (!hasCredentials) {
-    console.error("[auth] BASIC_AUTH_USERNAME or BASIC_AUTH_PASSWORD is missing — basic auth disabled");
-    return NextResponse.next();
+  if (!expectedUser || !expectedPass) {
+    console.error("[auth] Basic authentication is enabled but credentials are missing");
+    return configurationErrorResponse();
   }
 
   const authHeader = request.headers.get("authorization");
@@ -81,7 +89,10 @@ export function middleware(request: NextRequest) {
   const parsed = parseBasicAuth(authHeader);
   if (!parsed) return unauthorizedResponse();
 
-  if (!timingSafeCompare(parsed.username, expectedUser) || !timingSafeCompare(parsed.password, expectedPass)) {
+  if (
+    !timingSafeCompare(parsed.username, expectedUser) ||
+    !timingSafeCompare(parsed.password, expectedPass)
+  ) {
     return unauthorizedResponse();
   }
 

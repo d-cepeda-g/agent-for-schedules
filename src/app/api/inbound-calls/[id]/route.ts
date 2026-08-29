@@ -29,12 +29,29 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ error: "Inbound call not found" }, { status: 404 });
   }
 
-  const body = (await request.json()) as Record<string, unknown>;
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body) {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
   const data: Record<string, unknown> = {};
 
   if (typeof body.followUpNeeded === "boolean") data.followUpNeeded = body.followUpNeeded;
   if (typeof body.followUpNotes === "string") data.followUpNotes = body.followUpNotes;
-  if (typeof body.customerId === "string") data.customerId = body.customerId || null;
+  if (typeof body.customerId === "string") {
+    const customerId = body.customerId.trim();
+    if (customerId) {
+      const customer = await db.customer.findUnique({
+        where: { id: customerId },
+        select: { id: true },
+      });
+      if (!customer) {
+        return NextResponse.json({ error: "Customer not found" }, { status: 404 });
+      }
+      data.customerId = customer.id;
+    } else {
+      data.customerId = null;
+    }
+  }
   if (typeof body.intent === "string") data.intent = body.intent;
 
   if (Object.keys(data).length === 0) {

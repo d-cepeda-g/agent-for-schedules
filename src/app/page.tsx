@@ -25,7 +25,6 @@ import {
   buildOnsiteLocationSuggestions,
   parseIsoFromAction,
   toPrefillUrl,
-  hasPreviousCallHistory,
   isOnsiteDateRelevant,
 } from "@/components/dashboard/helpers";
 import { StatsCards } from "@/components/dashboard/stats-cards";
@@ -34,6 +33,14 @@ import { RecentEvaluations } from "@/components/dashboard/recent-evaluations";
 import { RecentInbound, type RecentInboundCall } from "@/components/dashboard/recent-inbound";
 import { AiOpsCopilot } from "@/components/dashboard/ai-ops-copilot";
 import { ValentinePanel } from "@/components/dashboard/valentine-panel";
+
+type DashboardOverview = {
+  stats: { totalCalls: number; pending: number; completed: number };
+  hasPriorCalls: boolean;
+  upcomingCalls: Call[];
+  recentEvaluations: Evaluation[];
+  recentInbound: RecentInboundCall[];
+};
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -54,40 +61,50 @@ export default function DashboardPage() {
   const [dashboardError, setDashboardError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/calls")
-      .then((r) => r.json())
-      .then((calls: Call[]) => {
-        const pending = calls.filter((c) => c.status === "pending");
-        const completed = calls.filter((c) => c.status === "completed");
-        setUpcomingCalls(
-          pending
-            .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())
-            .slice(0, 5)
-        );
-        setStats({ totalCalls: calls.length, pending: pending.length, completed: completed.length });
-        setHasPriorCalls(hasPreviousCallHistory(calls));
-      })
-      .catch(() => {
+    const controller = new AbortController();
+
+    async function loadOverview() {
+      try {
+        const response = await fetch("/api/dashboard/overview", {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("Failed to load dashboard overview");
+        const overview = (await response.json()) as DashboardOverview;
+        setUpcomingCalls(overview.upcomingCalls);
+        setRecentEvals(overview.recentEvaluations);
+        setRecentInbound(overview.recentInbound);
+        setStats(overview.stats);
+        setHasPriorCalls(overview.hasPriorCalls);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
         setUpcomingCalls([]);
+        setRecentEvals([]);
+        setRecentInbound([]);
         setStats({ totalCalls: 0, pending: 0, completed: 0 });
         setHasPriorCalls(false);
-      });
+        setDashboardError("Dashboard data could not be loaded. Please refresh and try again.");
+      }
+    }
 
-    fetch("/api/evaluations")
-      .then((r) => r.json())
-      .then((evals: Evaluation[]) => setRecentEvals(evals.slice(0, 5)))
-      .catch(() => setRecentEvals([]));
+    async function loadInsights() {
+      try {
+        const response = await fetch("/api/ai/dashboard-insights", {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("Failed to load AI insights");
+        setInsights((await response.json()) as DashboardInsights);
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === "AbortError")) {
+          setInsights(null);
+        }
+      } finally {
+        if (!controller.signal.aborted) setInsightsLoading(false);
+      }
+    }
 
-    fetch("/api/inbound-calls?pageSize=5")
-      .then((r) => r.json())
-      .then((data: { items: RecentInboundCall[] }) => setRecentInbound(data.items || []))
-      .catch(() => setRecentInbound([]));
-
-    fetch("/api/ai/dashboard-insights")
-      .then((r) => r.json())
-      .then((payload: DashboardInsights) => setInsights(payload))
-      .catch(() => setInsights(null))
-      .finally(() => setInsightsLoading(false));
+    void loadOverview();
+    void loadInsights();
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {

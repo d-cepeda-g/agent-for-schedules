@@ -5,7 +5,6 @@ import { CalendarPlus } from "lucide-react";
 import "./globals.css";
 import { Sidebar, MobileNav } from "@/components/sidebar";
 import { Button } from "@/components/ui/button";
-import { DispatchHeartbeat } from "@/components/dispatch-heartbeat";
 import { LumiChatWidget } from "@/components/lumi-chat-widget";
 
 const manrope = Manrope({
@@ -33,7 +32,6 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${manrope.variable} ${jetBrainsMono.variable} antialiased bg-background`}>
-        <DispatchHeartbeat />
         <div className="flex h-screen overflow-hidden bg-background">
           <Sidebar />
           <div className="flex flex-1 flex-col overflow-hidden bg-background">

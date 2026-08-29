@@ -12,6 +12,9 @@ export type CallStatus = (typeof CALL_STATUSES)[number];
 export const EVALUATION_RESULTS = ["success", "failure", "unknown"] as const;
 export type EvaluationResult = (typeof EVALUATION_RESULTS)[number];
 
+export const INBOUND_CALL_STATUSES = ["active", "completed", "missed", "failed"] as const;
+export type InboundCallStatus = (typeof INBOUND_CALL_STATUSES)[number];
+
 const LIKELY_PHONE_REGEX =
   /^\+?[0-9()\-\s./]{7,24}(?:\s*(?:x|ext\.?)\s*\d{1,6})?$/i;
 
@@ -23,6 +26,13 @@ export function isEvaluationResult(value: unknown): value is EvaluationResult {
   return (
     typeof value === "string" &&
     EVALUATION_RESULTS.includes(value as EvaluationResult)
+  );
+}
+
+export function isInboundCallStatus(value: unknown): value is InboundCallStatus {
+  return (
+    typeof value === "string" &&
+    INBOUND_CALL_STATUSES.includes(value as InboundCallStatus)
   );
 }
 

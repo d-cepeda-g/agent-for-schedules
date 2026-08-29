@@ -168,7 +168,7 @@ export async function syncInboundCall({
         duration,
         sentiment,
         followUpNeeded,
-        customerId: customer?.id ?? null,
+        ...(customer ? { customerId: customer.id } : {}),
       },
       create: {
         conversationId,
@@ -184,7 +184,14 @@ export async function syncInboundCall({
       },
     });
 
-    // Replace action items on each sync
+    const existingItems = await tx.inboundCallActionItem.findMany({
+      where: { inboundCallId: inboundCall.id, completed: true },
+      select: { title: true, detail: true },
+    });
+    const completedItemKeys = new Set(
+      existingItems.map((item) => `${item.title}\u0000${item.detail}`)
+    );
+
     await tx.inboundCallActionItem.deleteMany({
       where: { inboundCallId: inboundCall.id },
     });
@@ -195,6 +202,7 @@ export async function syncInboundCall({
           inboundCallId: inboundCall.id,
           title: item.title,
           detail: item.detail,
+          completed: completedItemKeys.has(`${item.title}\u0000${item.detail}`),
         })),
       });
     }

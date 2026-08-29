@@ -43,17 +43,26 @@ OPENAI_MODEL=gpt-4.1-mini
 # Tool authentication
 TOOL_API_KEY=...
 
-# Optional
-CALLPILOT_DISPATCH_CONCURRENCY=15
+# Scheduled call dispatch
+CRON_SECRET=...
+APP_BASE_URL=https://your-app.example.com
+
+# Production access control
 ENABLE_BASIC_AUTH=true
 BASIC_AUTH_USERNAME=...
 BASIC_AUTH_PASSWORD=...
+
+# Optional tuning
+CALLPILOT_DISPATCH_CONCURRENCY=15
 ```
 
 - `ELEVENLABS_WEBHOOK_SECRET` — validates incoming webhook signatures
 - `TOOL_API_KEY` — authenticates agentic function tool endpoints
 - `OPENAI_API_KEY` (or `OPENAI_KEY`) — enables AI chat assistant, dashboard insights, and venue research
 - `CALLPILOT_DISPATCH_CONCURRENCY` — controls due-call dispatch parallelism (default 15, max 15)
+- `CRON_SECRET` — authenticates the scheduled dispatch job; `TOOL_API_KEY` is used as a fallback
+- `APP_BASE_URL` — public deployment URL used by the one-shot scheduler script
+- Production deployments require basic-auth credentials by default. Set `ENABLE_BASIC_AUTH=false` only for an intentional public deployment.
 
 ## Agentic Function Tool Endpoints
 
@@ -68,11 +77,24 @@ All tool routes require `x-tool-api-key` or `Authorization: Bearer` header.
 
 ## Swarm Mode (Concurrent Calls)
 
-Dispatch due calls in parallel:
+Dispatch due calls in parallel (requires a bearer scheduler secret):
 
 ```bash
-POST /api/calls/dispatch-due?limit=15&concurrency=15
+curl -X POST \
+  -H "Authorization: Bearer $CRON_SECRET" \
+  "$APP_BASE_URL/api/calls/dispatch-due?limit=15&concurrency=15"
 ```
+
+### Reliable scheduled dispatch on Replit
+
+The web deployment uses Autoscale and can stop while idle, so call dispatch must not depend on an open browser. Create a separate Replit Scheduled Deployment from the same project:
+
+- Schedule: every minute
+- Build command: `npm install`
+- Run command: `npm run scheduler:dispatch`
+- Secrets: `APP_BASE_URL`, `CRON_SECRET` (or `TOOL_API_KEY`), and optionally `CALLPILOT_DISPATCH_CONCURRENCY`
+
+Each run recovers calls stuck in `dispatching` for more than five minutes, claims due calls atomically, and dispatches up to 15 calls concurrently.
 
 Launch a provider outreach campaign:
 
@@ -112,4 +134,5 @@ Reference them in your ElevenLabs agent prompt.
 - Basic auth middleware protects all routes in production
 - `/api/elevenlabs/webhook` is excluded (ElevenLabs needs access)
 - `/api/tools/*` endpoints use `TOOL_API_KEY` instead
+- `/api/calls/dispatch-due` uses `CRON_SECRET` (or `TOOL_API_KEY` as fallback)
 - Webhook authenticity is verified via `ELEVENLABS_WEBHOOK_SECRET`

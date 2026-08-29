@@ -63,6 +63,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
       level: "error",
       message,
     });
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error(`[call-evaluation:${call.id}] Synchronization failed`, error);
+    return NextResponse.json({ error: "Evaluation synchronization failed" }, { status: 500 });
   }
 }

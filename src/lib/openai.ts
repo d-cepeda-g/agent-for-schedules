@@ -1,4 +1,5 @@
 const OPENAI_API_BASE_URL = "https://api.openai.com/v1";
+const OPENAI_REQUEST_TIMEOUT_MS = 45_000;
 
 type ChatCompletionChoice = {
   message?: {
@@ -66,7 +67,12 @@ export type WebSearchTextCompletionResult = {
 };
 
 function readOpenAiApiKey(): string {
-  return (process.env.OPENAI_API_KEY || "").trim();
+  return (
+    process.env.OPENAI_API_KEY ||
+    process.env.OPENAI_KEY ||
+    process.env["OPENAI-KEY"] ||
+    ""
+  ).trim();
 }
 
 export function hasOpenAiApiKey(): boolean {
@@ -155,6 +161,7 @@ export async function createJsonCompletion(
 
   const response = await fetch(`${OPENAI_API_BASE_URL}/chat/completions`, {
     method: "POST",
+    signal: AbortSignal.timeout(OPENAI_REQUEST_TIMEOUT_MS),
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
@@ -216,6 +223,7 @@ export async function createWebSearchTextCompletionWithMetadata(
 
   const response = await fetch(`${OPENAI_API_BASE_URL}/responses`, {
     method: "POST",
+    signal: AbortSignal.timeout(OPENAI_REQUEST_TIMEOUT_MS),
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",

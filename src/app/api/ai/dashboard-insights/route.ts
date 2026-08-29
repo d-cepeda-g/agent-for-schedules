@@ -741,7 +741,7 @@ export async function GET() {
   const fallbackBase = buildFallbackInsights(
     calls,
     customers,
-    "OPENAI_API_KEY is not configured in this environment."
+    "An OpenAI API key is not configured in this environment."
   );
   const fallback: DashboardInsights = fallbackBase;
 

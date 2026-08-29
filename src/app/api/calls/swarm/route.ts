@@ -148,18 +148,13 @@ function buildProviderContext(
 }
 
 async function getOrCreateProviderCustomerId(provider: ProviderRecord): Promise<string> {
-  const existing = await db.customer.findFirst({
-    where: {
+  const customer = await db.customer.upsert({
+    where: { phone: provider.phone },
+    update: {
       name: provider.name,
-      phone: provider.phone,
+      notes: `Provider contact (${provider.city})`,
     },
-    select: { id: true },
-  });
-
-  if (existing) return existing.id;
-
-  const created = await db.customer.create({
-    data: {
+    create: {
       name: provider.name,
       phone: provider.phone,
       notes: `Provider contact (${provider.city})`,
@@ -168,7 +163,7 @@ async function getOrCreateProviderCustomerId(provider: ProviderRecord): Promise<
     select: { id: true },
   });
 
-  return created.id;
+  return customer.id;
 }
 
 export async function POST(request: NextRequest) {

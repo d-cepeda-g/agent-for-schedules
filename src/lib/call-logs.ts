@@ -41,7 +41,10 @@ export async function createCallLog({
 export async function createCallLogSafe(input: CreateCallLogInput): Promise<void> {
   try {
     await createCallLog(input);
-  } catch {
-    // Log writes must never block call flow.
+  } catch (error) {
+    console.error(
+      `[call-log] Failed to write '${input.event}' for call ${input.scheduledCallId}`,
+      error
+    );
   }
 }

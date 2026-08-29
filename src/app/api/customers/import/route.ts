@@ -23,6 +23,8 @@ const VALID_LANGUAGES = new Set([
   "French",
   "Turkish",
 ]);
+const MAX_CSV_BYTES = 2 * 1024 * 1024;
+const MAX_CSV_ROWS = 5_000;
 
 function parseCsvLine(line: string): string[] {
   const fields: string[] = [];
@@ -105,6 +107,11 @@ function mapHeaders(
 }
 
 export async function POST(request: NextRequest) {
+  const contentLength = Number.parseInt(request.headers.get("content-length") || "", 10);
+  if (Number.isFinite(contentLength) && contentLength > MAX_CSV_BYTES) {
+    return NextResponse.json({ error: "CSV file must be 2 MB or smaller" }, { status: 413 });
+  }
+
   let text: string;
   try {
     text = await request.text();
@@ -122,6 +129,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (Buffer.byteLength(text, "utf8") > MAX_CSV_BYTES) {
+    return NextResponse.json({ error: "CSV file must be 2 MB or smaller" }, { status: 413 });
+  }
+
   const lines = text
     .replace(/\r\n/g, "\n")
     .replace(/\r/g, "\n")
@@ -132,6 +143,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       { error: "CSV must have a header row and at least one data row" },
       { status: 400 }
+    );
+  }
+
+  if (lines.length - 1 > MAX_CSV_ROWS) {
+    return NextResponse.json(
+      { error: `CSV can contain at most ${MAX_CSV_ROWS} data rows` },
+      { status: 413 }
     );
   }
 

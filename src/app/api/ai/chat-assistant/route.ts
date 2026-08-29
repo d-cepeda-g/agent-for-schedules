@@ -242,6 +242,12 @@ export async function POST(request: Request) {
 
   const message = normalizeText(body.message);
   if (!message) return NextResponse.json({ error: "message is required" }, { status: 400 });
+  if (message.length > 2_000) {
+    return NextResponse.json(
+      { error: "message must be 2,000 characters or fewer" },
+      { status: 400 }
+    );
+  }
 
   const history = parseHistory(body.history);
   const contextMessage = buildContextMessage(message, history);
