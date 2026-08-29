@@ -25,7 +25,7 @@
     "dotenv": "^17.2.4",
     "lucide-react": "^0.563.0",
     "next": "^16.3.3",
-    "radix-ui": "^1.4.3",
+    "radix-ui": "^1.6.7",
     "react": "^19.2.8",
     "react-day-picker": "^9.13.1",
     "react-dom": "^19.2.8",
